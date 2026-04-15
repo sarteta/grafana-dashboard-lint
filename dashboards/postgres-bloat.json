@@ -1,0 +1,44 @@
+{
+  "title": "Postgres — bloat",
+  "uid": "pg-bloat",
+  "schemaVersion": 39,
+  "refresh": "5m",
+  "time": { "from": "now-24h", "to": "now" },
+  "tags": ["postgres", "bloat"],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Top bloated tables",
+      "type": "table",
+      "datasource": { "type": "postgres", "uid": "pg-main" },
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 10 },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT schemaname, relname, pg_size_pretty(pg_total_relation_size(relid)) AS size FROM pg_stat_user_tables ORDER BY pg_total_relation_size(relid) DESC LIMIT 25"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Dead tuples ratio (per table)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "prom" },
+      "gridPos": { "x": 0, "y": 10, "w": 24, "h": 8 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "pg_stat_user_tables_n_dead_tup / (pg_stat_user_tables_n_live_tup + pg_stat_user_tables_n_dead_tup + 1)"
+        }
+      ],
+      "alert": {
+        "name": "dead-tuples-ratio-high",
+        "annotations": {
+          "summary": "Dead tuples > 25% on a user table",
+          "description": "Schedule VACUUM (FULL) or pg_repack during a low-traffic window. Runbook: https://wiki/runbooks/pg-bloat"
+        }
+      }
+    }
+  ]
+}
